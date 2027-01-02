@@ -46,16 +46,19 @@ function setCalc(box) {
 const slug = s => s.toLowerCase().replace(/ /g, '-');
 function setMaterial(h) { const s = h && $('#quote-form select[name=material]'), o = s && [...s.options].find(o => slug(o.value) === h); if (o) s.value = o.value; return !!o; }
 function setForm(form) {
-  const E = form.elements, val = n => E[n] ? E[n].value.trim() : '', { api, wa, mail, kind } = form.dataset, st = $('.st', form), send = $('[type=submit]', form), link = $('.wa', form), key = Math.random().toString(36).slice(2) + Date.now().toString(36); let sent = '';
+  const E = form.elements, val = n => E[n] ? E[n].value.trim() : '', { api, wa, mail, kind } = form.dataset, st = $('.st', form), send = $('[type=submit]', form), alt = $('.alt', form), key = Math.random().toString(36).slice(2) + Date.now().toString(36); let sent = '';
   const say = (t, bad) => { st.textContent = t; st.classList.toggle('bad', !!bad); }, line = (l, n) => val(n) ? '\n' + l + ': ' + val(n) : '';
   const day = E.day; if (day) { const iso = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10), t = new Date(); day.min = iso(t); t.setDate(t.getDate() + 1); if (!t.getDay()) t.setDate(t.getDate() + 1); day.value = iso(t); }
   const text = () => 'Dear Kushal Timber Team,\n' + (kind === 'Quotation' ? 'We require ' + (/^(Frame|Laafa)/.test(val('material')) ? val('material') : val('material').toLowerCase()) + '.' + line('Size', 'size') + line('Quantity', 'qty') + line('Delivery city', 'city')
     : 'We would like to visit your yard on ' + (val('day') ? new Date(val('day') + 'T00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }) : 'a suitable day') + ', in the ' + val('time').toLowerCase() + '.') + line('Company', 'firm') + line('Contact person', 'name') + line('Telephone', 'phone') + (kind === 'Quotation' ? '\nKindly share your quotation.' : '\nKindly confirm whether this is convenient.');
-  if (wa) { link.hidden = false; const up = () => { link.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent(text()); }; form.addEventListener('input', up); up(); }
+  // with the enquiry system connected: Submit, and WhatsApp as the second way. Without it: WhatsApp first, email second
+  const wl = () => 'https://wa.me/' + wa + '?text=' + encodeURIComponent(text()), ml = () => 'mailto:' + mail + '?subject=' + encodeURIComponent(kind + ' enquiry' + (val('firm') || val('name') ? ' from ' + (val('firm') || val('name')) : '')) + '&body=' + encodeURIComponent(text());
+  send.firstChild.textContent = api ? (kind === 'Quotation' ? 'Submit enquiry' : 'Request a visit') : 'Send on WhatsApp'; alt.textContent = api ? 'WhatsApp' : 'Send by email'; if (api) { alt.target = '_blank'; alt.rel = 'noopener'; }
+  const up = () => { alt.href = api ? wl() : ml(); }; form.addEventListener('input', up); up();
   form.addEventListener('submit', async e => {
     e.preventDefault(); const m = text(); if (sent === m) return say('This enquiry has already been submitted.');
     for (const [n, ok, t] of [['name', val('name').length > 1, 'Kindly enter the name of the contact person.'], ['phone', val('phone').replace(/\D/g, '').length >= 10, 'Kindly enter a valid telephone number.']]) { E[n].toggleAttribute('aria-invalid', !ok); if (!ok) { E[n].focus(); return say(t, true); } }
-    if (!api) { location.href = 'mailto:' + mail + '?subject=' + encodeURIComponent(kind + ' enquiry from ' + (val('firm') || val('name'))) + '&body=' + encodeURIComponent(m); return say('Your email application has been opened with the enquiry. Kindly press send there.'); }
+    if (!api) { window.open(wl(), '_blank', 'noopener'); return say('WhatsApp has been opened with your enquiry. Kindly press send there.'); }
     send.disabled = true; say('Submitting your enquiry.');
     try { const r = await fetch(api, { method: 'POST', body: JSON.stringify({ key: key + m.length, type: kind, ...Object.fromEntries(new FormData(form)) }) }), j = await r.json(); if (!j.ok) throw new Error(j.error); sent = m; say('Thank you. Your enquiry has been received' + (j.no ? ' (reference ' + j.no + ')' : '') + '. Our team will contact you.'); }
     catch (x) { say('The enquiry could not be submitted. Kindly call 098116 99021 or write to ' + mail + '.', true); }
@@ -75,7 +78,7 @@ const prog = $('.prog'); (function frame() { for (const f of live) f(); const h 
 /* ---- click: a gold wave starts where you press, and the next page opens from the same point ---- */
 let tap = [innerWidth / 2, innerHeight / 2];
 document.addEventListener('pointerdown', e => {
-  tap = [e.clientX, e.clientY]; const b = e.target.closest && e.target.closest('.btn,.tg button,.tl button,.dock a,.pc .im,.ind,.all a'); if (!b || calm) return;
+  tap = [e.clientX, e.clientY]; const b = e.target.closest && e.target.closest('.btn,.tg button,.tl button,.dock a,.pc .im,.ind,.all a,.talk summary,.tk a'); if (!b || calm) return;
   const r = b.getBoundingClientRect(), d = 2 * Math.hypot(Math.max(tap[0] - r.left, r.right - tap[0]), Math.max(tap[1] - r.top, r.bottom - tap[1])), s = document.createElement('span');
   s.className = 'wave'; s.setAttribute('aria-hidden', 'true'); s.style.cssText = 'width:' + d + 'px;height:' + d + 'px;left:' + (tap[0] - r.left - b.clientLeft - d / 2) + 'px;top:' + (tap[1] - r.top - b.clientTop - d / 2) + 'px'; b.append(s); setTimeout(() => s.remove(), 700);
 }, { passive: true, capture: true });
@@ -90,6 +93,11 @@ if (!calm && matchMedia('(hover:hover) and (pointer:fine)').matches) {
   }, { passive: true });
   document.addEventListener('pointerdown', () => ring.classList.add('press')); for (const ev of ['pointerup', 'pointercancel', 'dragend']) document.addEventListener(ev, () => ring.classList.remove('press')); root.addEventListener('pointerleave', () => ring.classList.remove('show'));
 }
+
+/* ---- chat panel: three ready messages. On phones the WhatsApp button in the bottom bar opens it ---- */
+const talk = $('#talk'), wt = $('.dock .wt');
+wt.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); talk.open = !talk.open; });
+document.addEventListener('click', e => { if (talk.open && (!talk.contains(e.target) || e.target.closest('a'))) talk.open = false; }); addEventListener('keydown', e => { if (e.key === 'Escape' && talk.open) { talk.open = false; $('summary', talk).focus(); } });
 
 /* ---- menu ---- */
 const mb = $('.mb'), menu = o => { root.classList.toggle('menu', o); mb.setAttribute('aria-expanded', o); document.body.style.overflow = o ? 'hidden' : ''; };
