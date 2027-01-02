@@ -46,7 +46,7 @@ function setCalc(box) {
 const slug = s => s.toLowerCase().replace(/ /g, '-');
 function setMaterial(h) { const s = h && $('#quote-form select[name=material]'), o = s && [...s.options].find(o => slug(o.value) === h); if (o) s.value = o.value; return !!o; }
 function setForm(form) {
-  const E = form.elements, val = n => E[n] ? E[n].value.trim() : '', { api, wa, mail, kind } = form.dataset, st = $('.st', form), send = $('[type=submit]', form), alt = $('.alt', form), key = Math.random().toString(36).slice(2) + Date.now().toString(36); let sent = '';
+  const E = form.elements, val = n => E[n] ? E[n].value.trim() : '', { api, wa, mail, kind } = form.dataset, st = $('.st', form), send = $('[type=submit]', form), alt = $('.alt', form), newKey = () => Math.random().toString(36).slice(2) + Date.now().toString(36); let sent = '', last = '', key = '';
   const say = (t, bad) => { st.textContent = t; st.classList.toggle('bad', !!bad); }, line = (l, n) => val(n) ? '\n' + l + ': ' + val(n) : '';
   const day = E.day; if (day) { const iso = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10), t = new Date(); day.min = iso(t); t.setDate(t.getDate() + 1); if (!t.getDay()) t.setDate(t.getDate() + 1); day.value = iso(t); }
   const text = () => 'Dear Kushal Timber Team,\n' + (kind === 'Quotation' ? 'We require ' + (/^(Frame|Laafa)/.test(val('material')) ? val('material') : val('material').toLowerCase()) + '.' + line('Size', 'size') + line('Quantity', 'qty') + line('Delivery city', 'city')
@@ -59,9 +59,10 @@ function setForm(form) {
     e.preventDefault(); const m = text(); if (sent === m) return say('This enquiry has already been submitted.');
     for (const [n, ok, t] of [['name', val('name').length > 1, 'Kindly enter the name of the contact person.'], ['phone', val('phone').replace(/\D/g, '').length >= 10, 'Kindly enter a valid telephone number.']]) { E[n].toggleAttribute('aria-invalid', !ok); if (!ok) { E[n].focus(); return say(t, true); } }
     if (!api) { window.open(wl(), '_blank', 'noopener'); return say('WhatsApp has been opened with your enquiry. Kindly press send there.'); }
+    if (m !== last) { last = m; key = newKey(); }   // a retry keeps its key, a changed enquiry gets its own
     send.disabled = true; say('Submitting your enquiry.');
-    try { const r = await fetch(api, { method: 'POST', body: JSON.stringify({ key: key + m.length, type: kind, ...Object.fromEntries(new FormData(form)) }) }), j = await r.json(); if (!j.ok) throw new Error(j.error); sent = m; say('Thank you. Your enquiry has been received' + (j.no ? ' (reference ' + j.no + ')' : '') + '. Our team will contact you.'); }
-    catch (x) { say('The enquiry could not be submitted. Kindly call 098116 99021 or write to ' + mail + '.', true); }
+    try { const r = await fetch(api, { method: 'POST', body: JSON.stringify({ key, type: kind, ...Object.fromEntries(new FormData(form)) }) }), j = await r.json(); if (!j.ok) throw new Error(j.error); sent = m; say('Thank you. Your enquiry has been received' + (j.no ? ' (reference ' + j.no + ')' : '') + '. Our team will contact you.'); }
+    catch (x) { say('The enquiry could not be submitted. Kindly use the WhatsApp button, call 098116 99021 or write to ' + mail + '.', true); }
     send.disabled = false;
   });
 }
